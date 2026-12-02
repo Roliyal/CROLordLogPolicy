@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["controllerImage", "defaults", "collector", "sidecar", "imagePullSecrets", "resources"],
+  "properties": {
+    "controllerImage": {
+      "$ref": "#/definitions/digestImage"
+    },
+    "replicaCount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "updateStrategy": {
+      "type": "string",
+      "enum": ["RollingUpdate", "Recreate"]
+    },
+    "tolerateDedicatedLogNodes": {
+      "type": "boolean"
+    },
+    "nodeAutoAttestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "adoptLegacyAttestations": { "type": "boolean" },
+        "cachePath": {
+          "type": "string",
+          "pattern": "^/var/(lib|log)/([A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*$"
+        },
+        "criMiB": { "type": "integer", "minimum": 1 },
+        "cacheMiB": { "type": "integer", "minimum": 1 },
+        "criInodes": { "type": "integer", "minimum": 1 },
+        "cacheInodes": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "machineGroup": {
+      "type": "string",
+      "description": "Optional override for the LoongCollector DaemonSet machine group. Leave empty to use automatic association.",
+      "pattern": "^([a-z0-9][a-z0-9_-]{0,126}[a-z0-9])?$"
+    },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "logstore"],
+      "properties": {
+        "project": {
+          "type": "string",
+          "pattern": "^([a-z0-9][a-z0-9-]{1,61}[a-z0-9])?$"
+        },
+        "logstore": {
+          "type": "string",
+          "maxLength": 63,
+          "pattern": "^([a-z0-9][-a-z0-9_]*)?$"
+        }
+      }
+    },
+    "collector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["namespace", "name", "container"],
+      "properties": {
+        "namespace": { "$ref": "#/definitions/dnsLabel" },
+        "name": { "$ref": "#/definitions/dnsLabel" },
+        "container": { "$ref": "#/definitions/dnsLabel" }
+      }
+    },
+    "sidecar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image", "accountId"],
+      "properties": {
+        "image": { "$ref": "#/definitions/digestImage" },
+        "accountId": {
+          "type": "string",
+          "pattern": "^([1-9][0-9]{5,19})?$"
+        }
+      },
+      "if": {
+        "properties": { "image": { "const": "" } }
+      },
+      "then": {
+        "properties": { "accountId": { "const": "" } }
+      },
+      "else": {
+        "properties": { "accountId": { "minLength": 6 } }
+      }
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 253,
+            "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
+          }
+        }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "required": ["requests", "limits"],
+      "additionalProperties": false,
+      "properties": {
+        "requests": { "$ref": "#/definitions/computeResources" },
+        "limits": { "$ref": "#/definitions/computeResources" }
+      }
+    }
+  },
+  "definitions": {
+    "digestImage": {
+      "type": "string",
+      "pattern": "^([a-z0-9][a-z0-9:.\\-]*(/[a-z0-9][a-z0-9._-]*)+(:[A-Za-z0-9_][A-Za-z0-9_.-]*)?@sha256:[a-f0-9]{64})?$"
+    },
+    "dnsLabel": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+    },
+    "computeResources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cpu", "memory"],
+      "properties": {
+        "cpu": { "type": "string", "minLength": 1 },
+        "memory": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

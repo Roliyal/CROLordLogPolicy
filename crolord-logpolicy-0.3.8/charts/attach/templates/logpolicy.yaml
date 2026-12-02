@@ -1,0 +1,54 @@
+{{- $targets := list .Values.workload }}
+{{- with .Values.workloads }}
+{{- $targets = . }}
+{{- end }}
+{{- if and .Values.sharedNode .Values.sharedNodes }}
+{{- fail "set only one of sharedNode or sharedNodes" }}
+{{- end }}
+{{- range $target := $targets }}
+{{- $name := $.Release.Name }}
+{{- if $.Values.workloads }}
+{{- $name = include "crolord-logpolicy-attach.batchPolicyName" (dict "release" $.Release.Name "target" $target) }}
+{{- end }}
+---
+apiVersion: logging.crolord.roliyal.com/v1alpha1
+kind: LogPolicy
+metadata:
+  name: {{ $name | quote }}
+  namespace: {{ $.Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/instance: {{ $.Release.Name | quote }}
+    app.kubernetes.io/managed-by: {{ $.Release.Service | quote }}
+    app.kubernetes.io/part-of: crolord-logpolicy
+  annotations:
+    helm.sh/resource-policy: keep
+    {{- with $.Values.sharedNode }}
+    logging.crolord.roliyal.com/shared-node: {{ . | quote }}
+    {{- end }}
+spec:
+  targetRef:
+    kind: Deployment
+    name: {{ $target | quote }}
+  mode: {{ $.Values.mode | quote }}
+  {{- with $.Values.sharedNodes }}
+  sharedNodes:
+    {{- range . }}
+    - {{ . | quote }}
+    {{- end }}
+  {{- end }}
+  {{- with $.Values.sls }}
+  sls:
+    region: {{ .region | quote }}
+    project: {{ .project | quote }}
+    logstore: {{ .logstore | quote }}
+  {{- end }}
+  {{- with $.Values.files }}
+  files:
+    {{- range . }}
+    - container: {{ .container | quote }}
+      directory: {{ .directory | quote }}
+      pattern: {{ default "*.log" .pattern | quote }}
+      sizeLimit: {{ default "32Mi" .sizeLimit | quote }}
+    {{- end }}
+  {{- end }}
+{{- end }}

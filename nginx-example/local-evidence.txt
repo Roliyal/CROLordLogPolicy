@@ -1,0 +1,20 @@
+Local NGINX smoke test · loopback HTTP · no ACK/SLS query
+nginx version: nginx/1.28.0
+[before] nginx -t · passed
+[before] stat -f -c %T <log-dir> · ext2/ext3
+GET /stdout?marker=nginxlocal-before-stdout · HTTP 200
+GET /stderr?marker=nginxlocal-before-stderr · HTTP 200
+GET /file?marker=nginxlocal-before-file · HTTP 200
+stdout> nginxlocal-before-stdout
+stderr> nginxlocal-before-stderr
+file> nginxlocal-before-file
+
+[after] nginx -t · passed
+[after] stat -f -c %T <log-dir> · tmpfs
+GET /stdout?marker=nginxlocal-after-stdout · HTTP 200
+GET /stderr?marker=nginxlocal-after-stderr · HTTP 200
+GET /file?marker=nginxlocal-after-file · HTTP 200
+stdout> nginxlocal-after-stdout
+stderr> nginxlocal-after-stderr
+file> nginxlocal-after-file
+

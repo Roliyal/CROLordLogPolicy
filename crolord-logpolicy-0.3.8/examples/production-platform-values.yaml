@@ -1,0 +1,8 @@
+# Allow both controller replicas to use the dedicated pool if it is the
+# only eligible pool. Leave spare application rollout capacity on each host.
+replicaCount: 2
+tolerateDedicatedLogNodes: true
+updateStrategy: RollingUpdate
+nodeAutoAttestation:
+  enabled: true
+  adoptLegacyAttestations: false

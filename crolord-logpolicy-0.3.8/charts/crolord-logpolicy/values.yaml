@@ -1,0 +1,52 @@
+# Complete image reference, pinned to an OCI index or image digest.
+controllerImage: ""
+
+# Use 2 or more only when distinct eligible nodes have spare capacity.
+replicaCount: 1
+
+# Use Recreate only for the first upgrade from a release without leader election.
+updateStrategy: RollingUpdate
+
+# Allow the controller to schedule on dedicated memory-log nodes.
+tolerateDedicatedLogNodes: false
+
+# Opt in after configuring the dedicated node pool's bounded tmpfs at boot.
+nodeAutoAttestation:
+  enabled: false
+  adoptLegacyAttestations: false
+  cachePath: /var/lib/kube-system-logtail-ds/checkpoint
+  criMiB: 256
+  cacheMiB: 512
+  criInodes: 65536
+  cacheInodes: 65536
+
+# Optional machine group override for the LoongCollector DaemonSet.
+# Leave empty to let the controller and ACK operator associate the group automatically.
+machineGroup: ""
+
+# Default destination for application teams. The region is us-west-1.
+defaults:
+  project: ""
+  logstore: ""
+
+collector:
+  namespace: kube-system
+  name: loongcollector-ds
+  container: loongcollector
+
+# Required only when a workload chooses Sidecar file collection.
+sidecar:
+  image: ""
+  accountId: ""
+
+# Use the ACK ACR credential helper with the crolord-logpolicy ServiceAccount
+# or reference pre-provisioned pull secrets in the release namespace here.
+imagePullSecrets: []
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    cpu: 500m
+    memory: 384Mi

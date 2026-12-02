@@ -1,0 +1,118 @@
+{{- $replicas := int (.Values.replicaCount | default 1) -}}
+{{- $strategy := .Values.updateStrategy | default "RollingUpdate" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crolord-logpolicy
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "crolord-logpolicy.labels" . | nindent 4 }}
+spec:
+  replicas: {{ $replicas }}
+  revisionHistoryLimit: 2
+  strategy:
+    type: {{ $strategy }}
+    {{- if eq $strategy "RollingUpdate" }}
+    rollingUpdate:
+      {{- if gt $replicas 1 }}
+      maxSurge: 0
+      maxUnavailable: 1
+      {{- else }}
+      maxSurge: 1
+      maxUnavailable: 0
+      {{- end }}
+    {{- end }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: crolord-logpolicy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: crolord-logpolicy
+    spec:
+      serviceAccountName: crolord-logpolicy
+      terminationGracePeriodSeconds: 45
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      nodeSelector:
+        kubernetes.io/os: linux
+        topology.kubernetes.io/region: us-west-1
+      {{- if .Values.tolerateDedicatedLogNodes }}
+      tolerations:
+        - key: memorylogs.example.com/ram-logs
+          operator: Equal
+          value: required
+          effect: NoSchedule
+      {{- end }}
+      {{- if gt $replicas 1 }}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: crolord-logpolicy
+              topologyKey: kubernetes.io/hostname
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: controller
+          image: {{ required "controllerImage must specify the mirrored Controller image pinned by digest" .Values.controllerImage | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["/controller"]
+          env:
+            - name: HEALTH_BIND_ADDRESS
+              value: ':8081'
+            - name: LOGPOLICY_LEASE_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: LOGPOLICY_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: LOGPOLICY_POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+            - name: LOGPOLICY_DAEMONSET_NAMESPACE
+              value: {{ .Values.collector.namespace | quote }}
+            - name: LOGPOLICY_DAEMONSET_NAME
+              value: {{ .Values.collector.name | quote }}
+            - name: LOGPOLICY_DAEMONSET_CONTAINER
+              value: {{ .Values.collector.container | quote }}
+            - name: LOGPOLICY_MACHINE_GROUP
+              value: {{ .Values.machineGroup | default "" | quote }}
+            - name: LOGPOLICY_DEFAULT_SLS_PROJECT
+              value: {{ required "defaults.project must specify the default SLS Project" .Values.defaults.project | quote }}
+            - name: LOGPOLICY_DEFAULT_SLS_LOGSTORE
+              value: {{ required "defaults.logstore must specify the default SLS Logstore" .Values.defaults.logstore | quote }}
+            - name: LOGPOLICY_SIDECAR_IMAGE
+              value: {{ .Values.sidecar.image | quote }}
+            - name: LOGPOLICY_ACCOUNT_ID
+              value: {{ .Values.sidecar.accountId | quote }}
+          ports:
+            - name: health
+              containerPort: 8081
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

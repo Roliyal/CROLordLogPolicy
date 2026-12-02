@@ -1,0 +1,20 @@
+apiVersion: logging.crolord.roliyal.com/v1alpha1
+kind: LogPolicy
+metadata:
+  name: nginx-native-streams
+  namespace: my-app
+spec:
+  targetRef:
+    kind: Deployment
+    name: nginx
+  mode: DaemonSet
+  sls:
+    region: us-west-1
+    project: example-project
+    logstore: example-logstore
+  # Enable file inputs on node pools with an attested kubelet volume mapping.
+  # files:
+  #   - container: nginx
+  #     directory: /var/log/nginx-app
+  #     pattern: access.log
+  #     sizeLimit: 32Mi

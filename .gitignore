@@ -1,0 +1,14 @@
+/crolord-logpolicy-0.3.8/dist/
+/crolord-logpolicy-0.3.8/helm/
+/crolord-logpolicy-0.3.8/tests/oom/dist/
+/crolord-logpolicy-0.3.8/.build-release.*/
+__pycache__/
+*.pyc
+/app.values.yaml
+/app.logpolicy.yaml
+/before.json
+/after.json
+/before-sls.json
+/after-sls.json
+/collector-storage-guard.json
+/node-proof.json

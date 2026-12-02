@@ -1,0 +1,7 @@
+apiVersion: v2
+name: crolord-logpolicy
+description: CROLord LogPolicy controller for ACK and Alibaba Cloud SLS
+type: application
+version: 0.3.8
+appVersion: "0.3.8"
+kubeVersion: '>=1.30.0-0'

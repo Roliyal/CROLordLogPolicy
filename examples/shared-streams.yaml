@@ -1,0 +1,5 @@
+workload: my-app
+mode: DaemonSet
+sharedNodes:
+  - worker-a
+  - worker-b

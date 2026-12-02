@@ -1,0 +1,15 @@
+CROLord LogPolicy Controller is installed in {{ .Release.Namespace }}.
+
+The default destination is us-west-1 / {{ .Values.defaults.project }} / {{ .Values.defaults.logstore }}.
+{{- if .Values.machineGroup }}
+The DaemonSet machine group override is {{ .Values.machineGroup }}.
+{{- else }}
+The DaemonSet machine group is associated automatically through the ACK LoongCollector operator.
+{{- end }}
+The ACK Linux nodes, tmpfs, existing LoongCollector and SLS access must pass the storage and pipeline preflight before a policy updates a workload.
+
+Check the rollout and policies with these commands.
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/crolord-logpolicy
+  kubectl get logpolicies --all-namespaces
+
+Helm preserves CRDs from the crds/ directory and does not update or remove them during upgrades or uninstalls. Apply the matching CRD before a schema upgrade.

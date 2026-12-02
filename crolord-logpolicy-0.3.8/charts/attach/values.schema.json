@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["mode", "files"],
+  "additionalProperties": false,
+  "properties": {
+    "workload": {
+      "description": "Name of an existing Deployment in the release namespace",
+      "anyOf": [
+        { "const": "" },
+        { "$ref": "#/definitions/dnsSubdomain" }
+      ]
+    },
+    "workloads": {
+      "description": "Names of existing Deployments in the release namespace",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/definitions/dnsSubdomain" }
+    },
+    "sharedNode": {
+      "description": "Name of an existing node with shared storage attestation for one workload",
+      "anyOf": [
+        { "const": "" },
+        { "$ref": "#/definitions/dnsSubdomain" }
+      ]
+    },
+    "sharedNodes": {
+      "description": "Allowed nodes with shared storage attestation. An empty list leaves shared-node selection disabled.",
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "$ref": "#/definitions/dnsSubdomain" },
+      "anyOf": [
+        { "maxItems": 0 },
+        { "minItems": 2 }
+      ]
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["DaemonSet", "Sidecar"]
+    },
+    "files": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "required": ["container", "directory"],
+        "additionalProperties": false,
+        "properties": {
+          "container": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          },
+          "directory": {
+            "type": "string",
+            "maxLength": 256,
+            "pattern": "^/[^/](.*[^/])?$"
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^[a-zA-Z0-9_.*?-]+$"
+          },
+          "sizeLimit": {
+            "type": "string",
+            "maxLength": 12,
+            "pattern": "^[1-9][0-9]*(Ki|Mi|Gi)$"
+          }
+        }
+      }
+    },
+    "sls": {
+      "type": "object",
+      "required": ["region", "project", "logstore"],
+      "additionalProperties": false,
+      "properties": {
+        "region": {
+          "type": "string",
+          "enum": ["us-west-1"]
+        },
+        "project": {
+          "type": "string",
+          "maxLength": 63,
+          "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"
+        },
+        "logstore": {
+          "type": "string",
+          "maxLength": 63,
+          "pattern": "^[a-z0-9][-a-z0-9_]*$"
+        }
+      }
+    }
+  },
+  "definitions": {
+    "dnsSubdomain": {
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+    }
+  },
+  "oneOf": [
+    {
+      "required": ["workload"],
+      "properties": {
+        "workload": { "minLength": 1 },
+        "workloads": { "maxItems": 0 }
+      }
+    },
+    {
+      "required": ["workloads"],
+      "properties": {
+        "workload": { "maxLength": 0 },
+        "workloads": { "minItems": 1 },
+        "sharedNode": { "maxLength": 0 },
+        "mode": { "const": "DaemonSet" },
+        "files": { "maxItems": 0 }
+      }
+    }
+  ],
+  "not": {
+    "required": ["sharedNode", "sharedNodes"],
+    "properties": {
+      "sharedNode": { "minLength": 1 },
+      "sharedNodes": { "minItems": 1 }
+    }
+  },
+  "if": {
+    "properties": { "mode": { "const": "Sidecar" } }
+  },
+  "then": {
+    "properties": { "files": { "minItems": 1 } }
+  }
+}

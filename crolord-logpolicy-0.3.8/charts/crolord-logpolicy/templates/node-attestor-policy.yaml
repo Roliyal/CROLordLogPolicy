@@ -1,0 +1,107 @@
+{{- $config := .Values.nodeAutoAttestation | default dict -}}
+{{- if $config.enabled }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: crolord-logpolicy-node-attestation
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ['']
+        apiVersions: [v1]
+        operations: [UPDATE]
+        resources: [nodes]
+        scope: Cluster
+  matchConditions:
+    - name: attestor-service-account
+      expression: >-
+        request.userInfo.username == 'system:serviceaccount:{{ .Release.Namespace }}:crolord-logpolicy-node-attestor'
+  variables:
+    - name: oldLabels
+      expression: 'has(oldObject.metadata.labels) ? oldObject.metadata.labels : {}'
+    - name: newLabels
+      expression: 'has(object.metadata.labels) ? object.metadata.labels : {}'
+    - name: oldAnnotations
+      expression: 'has(oldObject.metadata.annotations) ? oldObject.metadata.annotations : {}'
+    - name: newAnnotations
+      expression: 'has(object.metadata.annotations) ? object.metadata.annotations : {}'
+    - name: verifiedKey
+      expression: "'sls-logs.node-restriction.kubernetes.io/verified'"
+    - name: bootKey
+      expression: "'memorylogs.example.com/boot-id'"
+    - name: cacheKey
+      expression: "'memorylogs.example.com/cache-path'"
+    - name: ownerKey
+      expression: "'logging.crolord.roliyal.com/automatic-attestation'"
+    - name: ownedBefore
+      expression: >-
+        variables.ownerKey in variables.oldAnnotations && variables.oldAnnotations[variables.ownerKey] == 'v1'
+    - name: eligibleTarget
+      expression: >-
+        'memorylogs.example.com/pool' in variables.oldLabels &&
+        variables.oldLabels['memorylogs.example.com/pool'] == 'dedicated' &&
+        'kubernetes.io/os' in variables.oldLabels &&
+        variables.oldLabels['kubernetes.io/os'] == 'linux' &&
+        'topology.kubernetes.io/region' in variables.oldLabels &&
+        variables.oldLabels['topology.kubernetes.io/region'] == 'us-west-1' &&
+        !('sls-logs.node-restriction.kubernetes.io/shared-node' in variables.oldLabels) &&
+        !has(oldObject.metadata.deletionTimestamp) &&
+        has(oldObject.status.nodeInfo) && has(oldObject.status.nodeInfo.operatingSystem) &&
+        oldObject.status.nodeInfo.operatingSystem == 'linux' &&
+        has(oldObject.status.conditions) && oldObject.status.conditions.exists(c,
+          c.type == 'Ready' && c.status == 'True') &&
+        has(oldObject.spec.taints) && oldObject.spec.taints.exists(t,
+          t.key == 'memorylogs.example.com/ram-logs' && has(t.value) && t.value == 'required' && t.effect == 'NoSchedule')
+    - name: grantProof
+      expression: >-
+        variables.eligibleTarget &&
+        (variables.ownedBefore ||
+          (!(variables.ownerKey in variables.oldAnnotations) &&
+            ({{ $config.adoptLegacyAttestations | default false }} ||
+              (!(variables.verifiedKey in variables.oldLabels) &&
+                !(variables.bootKey in variables.oldAnnotations) && !(variables.cacheKey in variables.oldAnnotations))))) &&
+        variables.verifiedKey in variables.newLabels && variables.newLabels[variables.verifiedKey] == 'true' &&
+        has(oldObject.status.nodeInfo) && has(oldObject.status.nodeInfo.bootID) && oldObject.status.nodeInfo.bootID != '' &&
+        variables.bootKey in variables.newAnnotations &&
+        variables.newAnnotations[variables.bootKey] == oldObject.status.nodeInfo.bootID &&
+        variables.cacheKey in variables.newAnnotations &&
+        variables.newAnnotations[variables.cacheKey] == {{ $config.cachePath | default "/var/lib/kube-system-logtail-ds/checkpoint" | quote }}
+    - name: withdrawProof
+      expression: >-
+        variables.ownedBefore && !(variables.verifiedKey in variables.newLabels) &&
+        !(variables.bootKey in variables.newAnnotations) && !(variables.cacheKey in variables.newAnnotations)
+  validations:
+    - expression: >-
+        object.spec == oldObject.spec && object.status == oldObject.status &&
+        (has(object.metadata.finalizers) ? object.metadata.finalizers : []) ==
+          (has(oldObject.metadata.finalizers) ? oldObject.metadata.finalizers : []) &&
+        (has(object.metadata.ownerReferences) ? object.metadata.ownerReferences : []) ==
+          (has(oldObject.metadata.ownerReferences) ? oldObject.metadata.ownerReferences : []) &&
+        (has(object.metadata.generateName) ? object.metadata.generateName : '') ==
+          (has(oldObject.metadata.generateName) ? oldObject.metadata.generateName : '')
+      message: The attestor cannot change node spec, status, ownership or finalizers.
+    - expression: >-
+        variables.newLabels.all(k, k == variables.verifiedKey ||
+          (k in variables.oldLabels && variables.newLabels[k] == variables.oldLabels[k])) &&
+        variables.oldLabels.all(k, k == variables.verifiedKey || k in variables.newLabels)
+      message: The attestor can change only the protected storage verification label.
+    - expression: >-
+        variables.newAnnotations.all(k, k in [variables.bootKey, variables.cacheKey, variables.ownerKey] ||
+          (k in variables.oldAnnotations && variables.newAnnotations[k] == variables.oldAnnotations[k])) &&
+        variables.oldAnnotations.all(k, k in [variables.bootKey, variables.cacheKey, variables.ownerKey] ||
+          k in variables.newAnnotations)
+      message: The attestor can change only the storage proof annotations and ownership marker.
+    - expression: >-
+        variables.ownerKey in variables.newAnnotations && variables.newAnnotations[variables.ownerKey] == 'v1' &&
+        (variables.grantProof || variables.withdrawProof)
+      message: The attestor can grant a current-boot proof on an eligible node or withdraw all fields of a proof it owns.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: crolord-logpolicy-node-attestation
+spec:
+  policyName: crolord-logpolicy-node-attestation
+  validationActions: [Deny]
+{{- end }}

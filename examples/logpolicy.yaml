@@ -1,0 +1,18 @@
+apiVersion: logging.crolord.roliyal.com/v1alpha1
+kind: LogPolicy
+metadata:
+  name: my-app-logs
+  namespace: my-app
+spec:
+  targetRef:
+    kind: Deployment
+    name: my-app
+  mode: DaemonSet
+  sharedNodes:
+    - worker-a
+    - worker-b
+  files:
+    - container: app
+      directory: /var/log/my-app
+      pattern: "*.log"
+      sizeLimit: 32Mi

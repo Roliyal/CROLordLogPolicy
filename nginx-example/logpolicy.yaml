@@ -1,0 +1,18 @@
+apiVersion: logging.crolord.roliyal.com/v1alpha1
+kind: LogPolicy
+metadata:
+  name: nginx-logs
+  namespace: crolord-nginx-demo
+spec:
+  targetRef:
+    kind: Deployment
+    name: nginx-demo
+  mode: DaemonSet
+  sharedNodes:
+    - NGINX_DEMO_WORKER_A
+    - NGINX_DEMO_WORKER_B
+  files:
+    - container: nginx
+      directory: /var/log/nginx-demo
+      pattern: access.log
+      sizeLimit: 16Mi

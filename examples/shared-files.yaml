@@ -1,0 +1,10 @@
+workload: my-app
+mode: DaemonSet
+sharedNodes:
+  - worker-a
+  - worker-b
+files:
+  - container: app
+    directory: /var/log/my-app
+    pattern: "*.log"
+    sizeLimit: 32Mi

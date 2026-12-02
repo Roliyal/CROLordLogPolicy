@@ -1,0 +1,11 @@
+# Pass the pinned Controller image, SLS Project and Logstore to deploy.sh install.
+replicaCount: 1
+updateStrategy: RollingUpdate
+tolerateDedicatedLogNodes: false
+nodeAutoAttestation:
+  enabled: false
+collector:
+  namespace: kube-system
+  name: loongcollector-ds
+  container: loongcollector
+imagePullSecrets: []

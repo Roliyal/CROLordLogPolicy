@@ -1,0 +1,29 @@
+{{- if .Values.workloads }}
+LogPolicy resources in namespace {{ .Release.Namespace }}:
+{{- range .Values.workloads }}
+  {{ . }} -> {{ include "crolord-logpolicy-attach.batchPolicyName" (dict "release" $.Release.Name "target" .) }}
+{{- end }}
+
+Check the rollout and log collection prerequisites:
+
+  kubectl -n {{ .Release.Namespace }} get logpolicy -l app.kubernetes.io/instance={{ .Release.Name }}
+
+Removing a workload from the list preserves its policy. Follow the platform rollback procedure to detach it.
+{{- else }}
+LogPolicy {{ .Release.Namespace }}/{{ .Release.Name }} targets Deployment {{ .Values.workload }}.
+{{- with .Values.sharedNode }}
+The policy selects shared node {{ . }} and requires its current storage attestation.
+{{- end }}
+
+Check the rollout and log collection prerequisites:
+
+  kubectl -n {{ .Release.Namespace }} describe logpolicy {{ .Release.Name }}
+  kubectl -n {{ .Release.Namespace }} wait --for=condition=Ready logpolicy/{{ .Release.Name }} --timeout=10m
+{{- end }}
+
+{{- with .Values.sharedNodes }}
+The policy requires current storage attestation for the configured shared nodes {{ join ", " . }}.
+{{- end }}
+
+Confirm that an application message appears in SLS after the policy is Ready.
+Helm uninstall preserves the policy. Follow the platform rollback procedure to detach it.

@@ -1,0 +1,14 @@
+{{- if gt (int (.Values.replicaCount | default 1)) 1 }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: crolord-logpolicy
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "crolord-logpolicy.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: crolord-logpolicy
+{{- end }}

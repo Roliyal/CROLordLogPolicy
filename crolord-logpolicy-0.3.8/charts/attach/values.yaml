@@ -1,0 +1,22 @@
+# Existing Deployments in this Helm release's namespace. Set exactly one field.
+workload: ""
+workloads: []
+
+# Optional. Pin one policy to an existing node with shared storage attestation.
+sharedNode: ""
+
+# Optional. Allow each selected Deployment to use these verified shared nodes.
+sharedNodes: []
+
+# Optional. Sidecar collects declared files; the DaemonSet still collects stdout/stderr.
+mode: DaemonSet
+
+# Optional. Each entry needs the container and an application log directory.
+# pattern defaults to "*.log" and sizeLimit defaults to 32Mi.
+files: []
+
+# Optional complete SLS destination. Omit to inherit the platform destination.
+# sls:
+#   region: us-west-1
+#   project: example-project
+#   logstore: example-logstore

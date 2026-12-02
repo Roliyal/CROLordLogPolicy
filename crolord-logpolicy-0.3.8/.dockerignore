@@ -1,0 +1,6 @@
+*
+!dist/
+!dist/linux-amd64/
+!dist/linux-amd64/controller
+!dist/linux-arm64/
+!dist/linux-arm64/controller

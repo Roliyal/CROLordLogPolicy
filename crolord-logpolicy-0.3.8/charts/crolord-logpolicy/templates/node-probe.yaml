@@ -1,0 +1,112 @@
+{{- $config := .Values.nodeAutoAttestation | default dict -}}
+{{- if $config.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: crolord-logpolicy-node-probe
+  namespace: {{ .Release.Namespace | quote }}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: crolord-logpolicy-node-probe
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: crolord-logpolicy-node-probe
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: crolord-logpolicy-node-probe
+    spec:
+      serviceAccountName: crolord-logpolicy-node-probe
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      nodeSelector:
+        kubernetes.io/os: linux
+        topology.kubernetes.io/region: us-west-1
+        memorylogs.example.com/pool: dedicated
+      tolerations:
+        - key: memorylogs.example.com/ram-logs
+          operator: Equal
+          value: required
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: node-probe
+          image: {{ required "controllerImage must specify the mirrored Controller image pinned by digest" .Values.controllerImage | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["/controller", "--node-probe"]
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+            - name: CACHE_HOST_PATH
+              value: {{ $config.cachePath | default "/var/lib/kube-system-logtail-ds/checkpoint" | quote }}
+            - name: CRI_MIB
+              value: {{ $config.criMiB | default 256 | quote }}
+            - name: CACHE_MIB
+              value: {{ $config.cacheMiB | default 512 | quote }}
+            - name: CRI_INODES
+              value: {{ $config.criInodes | default 65536 | quote }}
+            - name: CACHE_INODES
+              value: {{ $config.cacheInodes | default 65536 | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          volumeMounts:
+            - name: cri
+              mountPath: /probe/cri
+              readOnly: true
+            - name: cache
+              mountPath: /probe/cache
+              readOnly: true
+            - name: swaps
+              mountPath: /probe/swaps
+              readOnly: true
+            - name: boot-id
+              mountPath: /probe/boot-id
+              readOnly: true
+      volumes:
+        - name: cri
+          hostPath:
+            path: /var/log/pods
+            type: Directory
+        - name: cache
+          hostPath:
+            path: {{ $config.cachePath | default "/var/lib/kube-system-logtail-ds/checkpoint" | quote }}
+            type: Directory
+        - name: swaps
+          hostPath:
+            path: /proc/swaps
+            type: File
+        - name: boot-id
+          hostPath:
+            path: /proc/sys/kernel/random/boot_id
+            type: File
+{{- end }}
